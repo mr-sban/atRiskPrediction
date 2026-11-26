@@ -21,12 +21,14 @@ to be informative without leaking most of the term.
 
 **Label definition.** `at_risk = 1` if `final_result ∈ {Fail, Withdrawn}`,
 else `0`. This is the standard binary framing for the project.
-
-**Known tension.** Students who unregistered on or before day 28 are
-arguably no longer "at risk after an early assessment" — they have
-already left. We keep them in Week 9 to preserve class balance and
-comparability with the OULAD literature; Week 10 will decide whether to
-filter them (as an optional sensitivity check).
+  
+**Prediction cohort.** Students whose `date_unregistration` is on or before
+day 28 are excluded from the primary modeling cohort: their withdrawal is
+already known at prediction time. Students who withdraw after day 28 remain
+positive (`at_risk = 1`), as do students who ultimately fail. Missing
+unregistration dates are retained. The optional `--sensitivity` run evaluates
+the same models and splits on the all-student cohort, including early
+withdrawals, to show how including already-known outcomes changes the metrics.
 
 ## Feature families and tradeoffs
 
