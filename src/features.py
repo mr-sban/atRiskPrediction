@@ -21,7 +21,7 @@ from .cutoff import (
 KEY = ["id_student", "code_module", "code_presentation"]
 
 # Activity types we treat as "forum-like". Inspect vle.activity_type
-# in notebook 01 and adjust if needed (see docs/week09_feature_tradeoffs.md).
+# in notebook 01 and adjust if needed (see docs/week9_feature_tradeoffs.md).
 FORUM_ACTIVITY_TYPES: tuple[str, ...] = ("forumng",)
 
 
@@ -37,6 +37,38 @@ def build_labels(student_info: pd.DataFrame) -> pd.DataFrame:
     labels["at_risk"] = labels["final_result"].isin(["Fail", "Withdrawn"]).astype(int)
     return labels
 
+def exclude_withdrawn_by_cutoff(
+    feature_matrix: pd.DataFrame,
+    student_registration: pd.DataFrame,
+    cutoff_day: int = CUTOFF_DAY,
+) -> pd.DataFrame:
+    """Keep students who were still registered after the prediction cutoff.
+    Withdrawals dated on the cutoff day are excluded because their outcome
+    would already be known when making a day-cutoff prediction. Missing
+    unregistration dates are retained.
+    """
+    required = set(KEY + ["date_unregistration"])
+    missing = required.difference(student_registration.columns)
+    if missing:
+        raise KeyError(
+            f"student_registration is missing required columns {sorted(missing)}"
+        )
+    missing_keys = set(KEY).difference(feature_matrix.columns)
+    if missing_keys:
+        raise KeyError(
+            f"feature_matrix is missing required columns {sorted(missing_keys)}"
+        )
+    early_withdrawals = student_registration.loc[
+        student_registration["date_unregistration"].notna()
+        & (student_registration["date_unregistration"] <= cutoff_day),
+        KEY,
+    ].drop_duplicates()
+    early_keys = set(early_withdrawals.itertuples(index=False, name=None))
+    keep = [
+        tuple(row) not in early_keys
+        for row in feature_matrix[KEY].itertuples(index=False, name=None)
+    ]
+    return feature_matrix.loc[keep].copy()
 
 # --------------------------------------------------------------------------
 # Engagement
