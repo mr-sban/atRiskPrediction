@@ -6,6 +6,8 @@ Features represented information available by the cutoff, including early VLE en
 
 We compared random forest, XGBoost, logistic regression, linear SVM, and Gaussian naive Bayes using stratified 10-fold cross-validation repeated across 25 random shuffles. The baseline results were summarized by averaging fold metrics within each trial, then calculating the mean and standard deviation across trials.
 
+---
+
 | Model | Precision | Recall | F1 | ROC-AUC |
 |---|---:|---:|---:|---:|
 | Logistic regression | 0.624 | 0.685 | 0.653 | 0.745 |
@@ -16,6 +18,8 @@ We compared random forest, XGBoost, logistic regression, linear SVM, and Gaussia
 
 At their default decision thresholds, XGBoost achieved the highest F1 and ROC-AUC, while random forest had the highest precision. Naive Bayes had the highest recall, but its lower precision indicates that more of its positive predictions were false alarms. Because this project is intended to identify students who may need support, we prioritized recall: failing to flag an at-risk student may be more consequential than flagging a student who ultimately succeeds.
 
+---
+
 ### Recall-focused threshold evaluation and final choice
 
 We then ran a separate nested cross-validation experiment on Naive Bayes and XGBoost. For each outer training set, we selected a decision threshold using out-of-fold predictions, aiming for at least 0.90 recall while maximizing precision among thresholds that met that target. We evaluated that threshold on the corresponding held-out outer fold. This changes the decision threshold, not the models’ learned parameters.
@@ -25,6 +29,8 @@ Naive Bayes reached mean recall of 0.900 at a mean threshold of 0.002, with prec
 **We selected XGBoost with the recall-targeted threshold as the preferred candidate for this early-warning objective.** In this experiment, it achieved approximately the target recall while retaining higher precision and F1 than threshold-adjusted Naive Bayes. This choice accepts more false-positive alerts than XGBoost’s default threshold in exchange for identifying more at-risk students. Whether that tradeoff is appropriate in practice depends on the available capacity to follow up with flagged students.
 
 These results should be treated as an encouraging model-selection result, not a guarantee of performance on future students. The threshold experiment used five repeats of three-fold outer cross-validation, fewer than the baseline’s 25 repeats of 10-fold validation, so the two experiments are not directly matched. The threshold should be validated on a separate cohort before operational use. In addition, the cross-validation splits were stratified by student-course presentation rather than grouped by student, so a student enrolled in multiple presentations could appear in both training and validation folds. Finally, the reported precision and recall do not by themselves tell us how many students would be flagged; that workload depends on cohort size and at-risk prevalence.
+
+---
 
 | Model | Threshold | Precision: default -> targeted | Recall: default -> targeted | F1: default -> targeted | ROC-AUC: default -> targeted |
 |---|---:|---:|---:|---:|---:|
