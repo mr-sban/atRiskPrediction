@@ -1,5 +1,3 @@
-Here’s report-ready wording you can adapt. I’ve kept the model decision focused on the project’s early-warning goal, while distinguishing the baseline comparison from the smaller threshold experiment.
-
 ### Method and model selection
 
 We used the Open University Learning Analytics Dataset (OULAD) to predict whether a student would fail or withdraw, using information available by day 28 of a course presentation. Students who had already unregistered by day 28 were excluded from the primary prediction cohort because their withdrawal would already be known at prediction time. Students who withdrew after day 28, or ultimately failed, were labeled at-risk; students who passed or received a distinction were labeled not at-risk.
@@ -27,3 +25,8 @@ Naive Bayes reached mean recall of 0.900 at a mean threshold of 0.002, with prec
 **We selected XGBoost with the recall-targeted threshold as the preferred candidate for this early-warning objective.** In this experiment, it achieved approximately the target recall while retaining higher precision and F1 than threshold-adjusted Naive Bayes. This choice accepts more false-positive alerts than XGBoost’s default threshold in exchange for identifying more at-risk students. Whether that tradeoff is appropriate in practice depends on the available capacity to follow up with flagged students.
 
 These results should be treated as an encouraging model-selection result, not a guarantee of performance on future students. The threshold experiment used five repeats of three-fold outer cross-validation, fewer than the baseline’s 25 repeats of 10-fold validation, so the two experiments are not directly matched. The threshold should be validated on a separate cohort before operational use. In addition, the cross-validation splits were stratified by student-course presentation rather than grouped by student, so a student enrolled in multiple presentations could appear in both training and validation folds. Finally, the reported precision and recall do not by themselves tell us how many students would be flagged; that workload depends on cohort size and at-risk prevalence.
+
+| Model | Threshold | Precision: default -> targeted | Recall: default -> targeted | F1: default -> targeted | ROC-AUC: default -> targeted |
+|---|---:|---:|---:|---:|---:|
+| Naive Bayes | 0.002 ± 0.000 | 0.507 ± 0.000 -> 0.485 ± 0.000 | 0.845 ± 0.002 -> 0.900 ± 0.002 | 0.634 ± 0.001 -> 0.630 ± | 0.685 ± 0.000 -> 0.685 ± 0.000 |
+| XGBoost | 0.271 ± 0.001 | 0.688 ± 0.002 -> 0.535 ± 0.001 | 0.632 ± 0.002 -> 0.903 ± 0.001 | 0.659 ± 0.001 -> 0.672 ± 0.001 | 0.778 ± 0.001 -> 0.778 ± 0.001 |
