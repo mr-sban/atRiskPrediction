@@ -1,4 +1,4 @@
-# Week 9 — Feature engineering tradeoffs
+# Feature engineering tradeoffs
 
 ## Cutoff
 
@@ -38,8 +38,8 @@ withdrawals, to show how including already-known outcomes changes the metrics.
 | `total_clicks` | Simple but favours high-volume clickers regardless of usefulness. |
 | `active_days` | Robust to long inactive gaps; under-rewards intense bursts. |
 | `coverage_ratio = active_days / 28` | Consistency measure; goes to zero for non-engaged learners. |
-| `mean_clicks_per_active_day` | Density; noisy for students with 1–2 active days. |
-| `max_clicks_single_day` | Captures cramming; sensitive to a single anomalous day. |
+| `mean_clicks_per_active_day` | Mean of total clicks across active calendar days; noisy for students with 1–2 active days. |
+| `max_clicks_single_day` | Maximum total clicks across sites on one calendar day; captures cramming but is sensitive to one anomalous day. |
 | `clicks_<activity_type>` | Separates qualitatively different behaviours (content vs. forum vs. quiz); adds dimensionality. Tree models handle it; linear models may need regularisation. |
 
 ### Forum (proxy)
@@ -53,44 +53,29 @@ inspecting `vle.activity_type` in notebook 01, we use `forumng`.
 ### Early assessment (from `assessments` + `studentAssessment`)
 | Feature | Tradeoff |
 |---|---|
-| `early_mean_score` | Captures performance; NaN for non-submitters, needs imputation in Week 11. |
+| `early_mean_score` | Captures performance; missing for non-submitters and median-imputed within each training fold. |
 | `early_min_score` | Penalises one bad early result; sensitive to a single outlier. |
 | `early_max_score` | Captures best-case performance. |
 | `early_submitted` | Submission *behaviour* is itself a strong risk signal. |
 | `early_submission_rate` | Normalises across modules with different assessment counts. |
 | `early_missing` | Explicit missingness signal. |
 
-We did **not** use assessment `weight` in `early_mean_score` because
-early assessments often have small weights and weighting inflates their
-variance. Unweighted mean is more transparent for Week 9; Week 10 can
-revisit as a sensitivity check.
+We did **not** use assessment `weight` in `early_mean_score` because unweighted mean is straightforward to interpret, while weighting scores would make the feature reflect each assessment's final-grade contribution. Comparing weighted and unweighted scores would be a useful sensitivity check.
 
 ### Demographics (from `studentInfo`)
-Static, available at registration, safe from leakage. Included because
-they improve predictive performance in published baselines, but they
-raise fairness concerns — Week 12 will report subgroup performance and
-the report will discuss the tradeoff. Categorical columns are **not
-encoded yet**; Week 11 handles encoding inside a scikit-learn `ColumnTransformer`.
+Static and available at registration, so they do not introduce future information. They are included as predictors but raise fairness concerns; subgroup performance has not been evaluated. Categorical columns are imputed and one-hot encoded inside a scikit-learn `ColumnTransformer` fitted on each training fold.
 
 ## Missingness decisions (Week 9)
 
 - **Zero VLE / forum activity** → count features filled with `0`. This is
   a real signal (a student who never clicked), not a data problem.
 - **Zero early submissions** → score features (`early_mean_score`,
-  `early_min_score`, `early_max_score`) intentionally left as `NaN` so
-  Week 11 can choose imputation strategy (median vs. sentinel vs. model-native).
+  `early_min_score`, `early_max_score`) remain `NaN` in the feature matrix;
+  numeric median imputation and missing-value indicators are fitted within
+  each training fold.
 - **Missing demographics** (`highest_education`, `imd_band`) → left as
-  `NaN`; Week 11 imputes with a "missing" category (these are
-  categorical, not numeric).
-- **Withdrawn students** → retained (see "Known tension" above).
-
-## Open questions carried into Week 10
-
-1. Should students with `date_unregistration <= 28` be excluded as an
-   optional sensitivity analysis?
-2. Should categorical demographics be included in the primary model, or
-   only in a fairness-audit model?
-3. Do we add time-of-week or time-series shape features (e.g. slope of
-   weekly clicks), or keep the feature set static?
-4. Which imputation strategy for `early_*_score` fits the class balance
-   best after SMOTE?
+  `NaN`; the modeling pipeline imputes categorical values with the most
+  frequent training-fold category before one-hot encoding.
+- **Withdrawals known by day 28** → excluded from the primary cohort;
+  later withdrawals remain at-risk. The all-student sensitivity run includes
+  early withdrawals for comparison.
