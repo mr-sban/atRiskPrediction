@@ -1,38 +1,76 @@
 # atRiskPrediction
-Project for COSC329 using the OULAD dataset to predict at risk students.
+COSC329 final project: predict whether an OULAD student is at risk of failing or withdrawing, using only information available by day 28 of a module presentation.
 
-Binary classification of students as "at risk" (fail or withdraw) using only
-information available up to day 28 of their module presentation.
+## Project status
 
-## Project layout
+The feature pipeline, five required classifiers, repeated cross-validation, SMOTE training-fold resampling, tests, exploratory notebooks, saved model results, and interpretation are implemented. A correction to daily click aggregation was made after the committed results were generated. Because the raw OULAD data is not included, the current results have not been regenerated; rerun the experiment after downloading the data before treating the metrics as results for the current feature implementation.
+	
 
-- `data/raw/` - the 7 original OULAD CSVs (not committed; download from the OU data repository).
-- `data/processed/` - engineered feature matrices.
-- `src/` - reusable feature engineering and modelling pipeline.
-- `notebooks/` - Jupyter notebooks containing analysis. 
-- `docs/` - data dictionary, feature tradeoffs, and modelling workflow notes.
+**Bug/test status:** all three unit tests pass, including a smoke evaluation of
+all five classifiers. The known results-provenance issue above remains open
+until the full experiment is rerun with the corrected features.
 
-## Cutoff
+Known limitations are documented in the modelling workflow and results
+discussion: validation splits are by student-course row rather than by unique
+student, SMOTE follows one-hot encoding, demographic subgroup performance has
+not been evaluated, and the recall-threshold experiment uses fewer folds and
+trials than the primary experiment. No independent future-cohort test set is
+available.
 
-`CUTOFF_DAY = 28`. See `docs/week9_feature_tradeoffs.md` for reasoning.
 
-## Modeling workflow
-Install dependencies and place the seven OULAD CSV files in `data/raw/`.
-The default run performs 25 trials of stratified 10-fold cross-validation
-for random forest, XGBoost, logistic regression, linear SVM, and Gaussian
-naive Bayes:
+
+## Repository structure
+| Path | Purpose |
+|---|---|
+| `src/cutoff.py` | Day-28 truncation of VLE interactions and assessment submissions |
+| `src/data_loader.py` | Load the seven original OULAD CSV tables |
+| `src/features.py` | Construct labels, demographics, engagement, forum-proxy, and assessment features |
+| `src/modeling.py` | Preprocessing, SMOTE, five classifiers, cross-validation, and result export |
+| `tests/` | Unit tests for cohort filtering, daily feature aggregation, and model evaluation |
+| `notebooks/` | Ordered exploratory analysis, cutoff checks, and feature engineering |
+| `docs/` | Data dictionary, feature tradeoffs, evaluation workflow, and results discussion |
+| `results/day28_primary/` | Saved fold, trial, and summary metrics for the primary cohort |
+| `results/all_models_run/` | Original full-run snapshot; metrics match `day28_primary/` |
+| `results/recall_threshold_optimization/` | Saved nested-CV results for the recall-targeted threshold experiment |
+| `data/raw/` | Locally downloaded OULAD CSVs; not committed |
+| `data/processed/` | Locally generated feature matrix; not committed |
+
+## Setup and data
+1. Download the Open University Learning Analytics Dataset from the
+   [official OULAD page](https://analyse.kmi.open.ac.uk/open_dataset).
+2. Extract these seven CSV files into `data/raw/`:
+   `courses.csv`, `assessments.csv`, `vle.csv`, `studentInfo.csv`,
+   `studentRegistration.csv`, `studentAssessment.csv`, and `studentVle.csv`.
+3. Create an environment, install dependencies, and activate it:
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install -r requirements.txt
+   ```
+The notebooks and modeling command resolve data from the repository's
+`data/raw/` directory. The downloaded data is intentionally excluded from
+version control.
+## Run and test
+Run the full primary experiment from the repository root. It performs
+25 independent stratified 10-fold cross-validation trials for random forest,
+XGBoost, logistic regression, linear SVM, and Gaussian naive Bayes:
+
 ```bash
 python -m src.modeling
 ```
-For a quick pipeline check, run fewer folds and trials with a subset of models:
+For a quick pipeline check, use fewer folds and trials and select two models:
 ```bash
 python -m src.modeling --folds 3 --trials 1 --models logistic_regression,random_forest
 ```
-Add `--sensitivity` to repeat the run on all students, including those who
-withdrew by day 28; this second run can take as long as the primary run.
-SMOTE is applied inside each training fold only. Students who withdrew on or
-before day 28 are excluded from the prediction cohort; later withdrawals remain
-at-risk cases. Results are written to `results/`: fold-level metrics,
-per-trial mean metrics, and a summary of the 25 trial means and sample standard
-deviations. Each cohort's files are in a separate subdirectory.
-See `docs/modeling_workflow.md` for the evaluation and metric-aggregation details.
+Run the unit tests with synthetic test data:
+```bash
+python -m unittest discover -v
+```
+The main run writes fold-level metrics, per-trial fold means, and summary
+means with sample standard deviations to `results/day28_primary/`. Add
+`--sensitivity` to also evaluate all students, including withdrawals known
+by day 28. SMOTE is fitted only on each training fold; validation folds are
+not resampled. See [`docs/modelling_workflow.md`](docs/modelling_workflow.md)
+for cohort and metric details, and
+[`docs/model_selection.md`](docs/model_selection.md) for results and
+interpretation.

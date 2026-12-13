@@ -1,38 +1,41 @@
-### Method and model selection
+## Day-28 at-risk prediction results
 
-We used the Open University Learning Analytics Dataset (OULAD) to predict whether a student would fail or withdraw, using information available by day 28 of a course presentation. Students who had already unregistered by day 28 were excluded from the primary prediction cohort because their withdrawal would already be known at prediction time. Students who withdrew after day 28, or ultimately failed, were labeled at-risk; students who passed or received a distinction were labeled not at-risk.
+The project predicts end-of-presentation failure or withdrawal from information available on or before day 28. Students who had already unregistered by day 28 are excluded from the primary prediction cohort; later withdrawals and final fails are positive, while Pass and Distinction are negative. Features include demographics, day-28 VLE activity, a click-based forum proxy, and early assessment submissions and scores. Feature choices and their limitations are described in [`feature_tradeoffs.md`](feature_tradeoffs.md).
 
-Features represented information available by the cutoff, including early VLE engagement, forum-related clicks, assessment submission activity and scores, and student demographics. VLE activity and assessment submissions were truncated to the cutoff to reduce information leakage. Forum clicks were treated as a proxy for forum engagement, not evidence that a student posted. Preprocessing, including imputation, scaling, and categorical encoding, was fitted within each training fold. SMOTE was also applied only to training data; validation data retained its original class distribution.
+VLE activity and assessment submissions are truncated before feature construction. Imputation, scaling, categorical encoding, and SMOTE are fitted within each training fold; test folds retain their original class balance. The evaluation compares random forest, XGBoost, logistic regression, linear SVM, and Gaussian naive Bayes using stratified 10-fold cross-validation repeated for 25 shuffles. Each table entry below is the mean across 25 trial means, followed by the sample standard deviation across those trials. 
 
-We compared random forest, XGBoost, logistic regression, linear SVM, and Gaussian naive Bayes using stratified 10-fold cross-validation repeated across 25 random shuffles. The baseline results were summarized by averaging fold metrics within each trial, then calculating the mean and standard deviation across trials.
+**Results provenance:** the committed metric files were generated before the daily click aggregation correction in `src/features.py`. The raw OULAD CSVs are not included in this repository, so these results could not be rerun against the corrected feature implementation here. Treat the tables below as the recorded baseline from the earlier implementation, not as verified performance for the current code. Re-run the experiment after restoring the data before final submission.
 
 ---
 
-| Model | Precision | Recall | F1 | ROC-AUC |
+| Model | Precision (mean ± SD) | Recall (mean ± SD) | F1 (mean ± SD) | ROC-AUC (mean ± SD) |
 |---|---:|---:|---:|---:|
-| Logistic regression | 0.624 | 0.685 | 0.653 | 0.745 |
-| Naive Bayes | 0.507 | 0.847 | 0.634 | 0.685 |
-| Random forest | 0.687 | 0.625 | 0.655 | 0.772 |
-| SVM | 0.624 | 0.685 | 0.653 | 0.744 |
-| XGBoost | 0.689 | 0.632 | 0.659 | 0.778 |
+| Logistic regression | 0.6241 ± 0.0007 | 0.6848 ± 0.0010 | 0.6530 ± 0.0007 | 0.7448 ± 0.0003 |
+| Naive Bayes | 0.5073 ± 0.0004 | 0.8466 ± 0.0008 | 0.6344 ± 0.0004 | 0.6849 ± 0.0003 |
+| Random forest | 0.6874 ± 0.0017 | 0.6254 ± 0.0013 | 0.6549 ± 0.0012 | 0.7723 ± 0.0006 |
+| SVM | 0.6238 ± 0.0008 | 0.6851 ± 0.0008 | 0.6530 ± 0.0007 | 0.7444 ± 0.0002 |
+| XGBoost | 0.6889 ± 0.0012 | 0.6321 ± 0.0013 | 0.6592 ± 0.0010 | 0.7783 ± 0.0004 |
 
-At their default decision thresholds, XGBoost achieved the highest F1 and ROC-AUC, while random forest had the highest precision. Naive Bayes had the highest recall, but its lower precision indicates that more of its positive predictions were false alarms. Because this project is intended to identify students who may need support, we prioritized recall: failing to flag an at-risk student may be more consequential than flagging a student who ultimately succeeds.
+### Results and interpretation
 
----
-
-### Recall-focused threshold evaluation and final choice
-
-We then ran a separate nested cross-validation experiment on Naive Bayes and XGBoost. For each outer training set, we selected a decision threshold using out-of-fold predictions, aiming for at least 0.90 recall while maximizing precision among thresholds that met that target. We evaluated that threshold on the corresponding held-out outer fold. This changes the decision threshold, not the models’ learned parameters.
-
-Naive Bayes reached mean recall of 0.900 at a mean threshold of 0.002, with precision of 0.485 and F1 of 0.630. XGBoost reached mean recall of 0.903 at a mean threshold of 0.271, with precision of 0.535 and F1 of 0.672. For both models, ROC-AUC was unchanged by threshold adjustment, as expected: changing the threshold affects which students are classified as at-risk, not the ranking of their risk scores.
-
-**We selected XGBoost with the recall-targeted threshold as the preferred candidate for this early-warning objective.** In this experiment, it achieved approximately the target recall while retaining higher precision and F1 than threshold-adjusted Naive Bayes. This choice accepts more false-positive alerts than XGBoost’s default threshold in exchange for identifying more at-risk students. Whether that tradeoff is appropriate in practice depends on the available capacity to follow up with flagged students.
-
-These results should be treated as an encouraging model-selection result, not a guarantee of performance on future students. The threshold experiment used five repeats of three-fold outer cross-validation, fewer than the baseline’s 25 repeats of 10-fold validation, so the two experiments are not directly matched. The threshold should be validated on a separate cohort before operational use. In addition, the cross-validation splits were stratified by student-course presentation rather than grouped by student, so a student enrolled in multiple presentations could appear in both training and validation folds. Finally, the reported precision and recall do not by themselves tell us how many students would be flagged; that workload depends on cohort size and at-risk prevalence.
+At the default decision threshold, XGBoost has the highest F1 and ROC-AUC, while random forest has the highest precision. Naive Bayes has the highest recall but substantially lower precision: it identifies more at-risk students at the cost of more false alarms. This is a plausible tradeoff for an imbalanced early-warning task after SMOTE, where identifying students who may need support is important but follow-up capacity is finite. Similar logistic-regression and linear-SVM scores suggest a comparable ranking signal for these linear decision boundaries on the engineered features. The small standard deviations indicate that the reported row-level metrics were stable across the 25 shuffles; they do not establish that the models will generalize to future cohorts.
 
 ---
 
-| Model | Threshold | Precision: default -> targeted | Recall: default -> targeted | F1: default -> targeted | ROC-AUC: default -> targeted |
+The repeated-CV results were also used to choose candidates for a separate recall-focused threshold experiment. For each outer training fold, a threshold was selected from inner out-of-fold predictions to target at least 0.90 recall while maximizing precision, then measured on the held-out outer fold. Results below are averages across 15 outer folds (3 folds × 5 trials); the standard deviation is across those 5 trial means.
+
+| Model | Threshold | Precision: default → targeted | Recall: default → targeted | F1: default → targeted | ROC-AUC: default → targeted |
 |---|---:|---:|---:|---:|---:|
-| Naive Bayes | 0.002 ± 0.000 | 0.507 ± 0.000 -> 0.485 ± 0.000 | 0.845 ± 0.002 -> 0.900 ± 0.002 | 0.634 ± 0.001 -> 0.630 ± | 0.685 ± 0.000 -> 0.685 ± 0.000 |
-| XGBoost | 0.271 ± 0.001 | 0.688 ± 0.002 -> 0.535 ± 0.001 | 0.632 ± 0.002 -> 0.903 ± 0.001 | 0.659 ± 0.001 -> 0.672 ± 0.001 | 0.778 ± 0.001 -> 0.778 ± 0.001 |
+| Naive Bayes | 0.0018 ± 0.0003 | 0.5072 ± 0.0004 → 0.4849 ± 0.0002 | 0.8452 ± 0.0017 → 0.8998 ± 0.0017 | 0.6339 ± 0.0007 → 0.6302 ± 0.0005 | 0.6846 ± 0.0004 → 0.6846 ± 0.0004 |
+| XGBoost | 0.2707 ± 0.0008 | 0.6883 ± 0.0015 → 0.5346 ± 0.0006 | 0.6319 ± 0.0020 → 0.9029 ± 0.0012 | 0.6589 ± 0.0013 → 0.6716 ± 0.0008 | 0.7776 ± 0.0005 → 0.7776 ± 0.0005 |
+
+The targeted XGBoost threshold achieves approximately 0.90 recall and has higher precision and F1 than threshold-adjusted Naive Bayes, but lowers precision relative to its default threshold. ROC-AUC is unchanged because threshold selection changes the positive/negative decision boundary, not the ranking of scores. We therefore select threshold-adjusted XGBoost as the preferred candidate for a recall-oriented early-warning use, contingent on the ability to follow up on additional false-positive alerts.
+
+### Limitations and possible improvements
+
+The threshold experiment uses only five repeats of three-fold outer validation, so it is not directly comparable in precision to the baseline's 25 repeats of 10 folds. Results are not an independent future-cohort estimate. Both experiments split by student-module-presentation row rather than by unique student, so a student present in multiple courses may appear in both training and validation data. Grouped validation would better estimate performance for unseen students. SMOTE is applied after one-hot encoding, which can create fractional categorical indicators; a mixed-data sampler or class-weighted models are alternatives. Finally, demographics were included for predictive signal but subgroup performance and fairness were not evaluated. A future study should add grouped or temporal validation, fairness analysis, threshold validation on a held-out cohort, and a workload measure such as the number of students flagged.
+
+Saved fold-level and per-trial results are in
+[`../results/day28_primary/`](../results/day28_primary/); nested threshold
+results are in
+[`../results/recall_threshold_optimization/`](../results/recall_threshold_optimization/).

@@ -30,8 +30,7 @@ One row per student–module–presentation.
 | date_registration | int | days relative to module start (often negative) |
 | date_unregistration | int / NaN | days relative to module start; NaN = still enrolled |
 
-Only used for exploratory analysis; `final_result == Withdrawn` already
-encodes the outcome.
+Used to exclude students whose withdrawal was already known on or before the day-28 prediction cutoff from the primary cohort. Missing unregistration dates and withdrawals after the cutoff remain in the cohort.
 
 ## `courses.csv`
 One row per module–presentation.
@@ -86,7 +85,7 @@ One row per student–site–day interaction.
 
 ---
 
-## Engineered columns in `features_day28.parquet`
+## Engineered columns in `data/processed/features_day28.csv`
 
 | Column | Source | Meaning |
 |---|---|---|
