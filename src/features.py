@@ -99,6 +99,10 @@ def engagement_features(
     )
     sv = sv.dropna(subset=["activity_type"])
 
+    daily = (
+        sv.groupby(KEY + ["date"], as_index=False)
+        .agg(daily_clicks=("sum_click", "sum"))
+    )
     overall = (
         daily.groupby(KEY)
         .agg(
